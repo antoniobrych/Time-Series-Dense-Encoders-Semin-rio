@@ -1,0 +1,1102 @@
+\documentclass[10pt]{beamer}
+
+% -------------------------------------------------------------------
+% THEME AND STYLE
+% -------------------------------------------------------------------
+\usetheme[numbering=fraction, progressbar=foot]{metropolis}
+\usecolortheme{spruce}
+
+\setbeamertemplate{blocks}[rounded][shadow=true]
+\setbeamercolor{block title}{bg=gray!15, fg=black}
+\setbeamercolor{block body}{bg=gray!5, fg=black}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\textbullet}
+
+% -------------------------------------------------------------------
+% PACKAGES
+% -------------------------------------------------------------------
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable}
+\usepackage{amsmath, amsfonts, amssymb}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{graphicx}
+
+% Code style ---------------------------------------------------------
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{gray!5},
+    frame=single,
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{gray!70},
+    showstringspaces=false,
+    breaklines=true,
+    literate={á}{{\'{a}}}1 {ã}{{\~{a}}}1 {à}{{\`{a}}}1 
+             {é}{{\'{e}}}1 {ê}{{\^{e}}}1 {í}{{\'{i}}}1 
+             {ó}{{\'{o}}}1 {ô}{{\^{o}}}1 {õ}{{\~{o}}}1 
+             {ú}{{\'{u}}}1 {ç}{{\c{c}}}1 
+             {Á}{{\'{A}}}1 {Ã}{{\~{A}}}1 {À}{{\`{A}}}1 
+             {É}{{\'{E}}}1 {Ê}{{\^{E}}}1 {Í}{{\'{I}}}1 
+             {Ó}{{\'{O}}}1 {Ô}{{\^{O}}}1 {Õ}{{\~{O}}}1 
+             {Ú}{{\'{U}}}1 {Ç}{{\c{C}}}1
+}
+
+% -------------------------------------------------------------------
+% TITLE INFORMATION
+% -------------------------------------------------------------------
+\title{Previsão de Longo Prazo com
+TiDE:}
+\subtitle{Time-series Dense Encoder}
+\author{
+    Tomás Lira \\[2mm]
+    Antônio Brych \\[2mm]
+    Gabriel Abad
+}
+\date{}
+
+% -------------------------------------------------------------------
+\begin{document}
+\maketitle
+% ===================================================================
+% Introdução:
+% ===================================================================
+
+\begin{frame}{Limitações dos Modelos Clássicos}
+
+\begin{itemize}
+
+    \item \textbf{Objetivo do paper:}
+    desenvolver um método eficaz e eficiente para
+    \textbf{previsão de longo prazo} (long-term forecasting).
+
+    \vspace{1em}
+
+    \item \textbf{ARIMA e GARCH} foram amplamente utilizados em séries temporais.
+    \begin{itemize}
+        \item Assumem \textbf{linearidade estrutural}.
+        \item Não conseguem capturar \textbf{tendências de longo prazo}.
+    \end{itemize}
+
+    \item Essas limitações motivaram a busca por modelos mais expressivos.
+
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Transição para Deep Learning}
+
+\begin{itemize}
+
+    \item Arquiteturas modernas (naquela época!) foram adaptadas ao forecasting:
+    \begin{itemize}
+        \item Redes Recorrentes (RNNs/LSTMs)
+        \item Redes Convolucionais (CNNs)
+        \item Transformers
+    \end{itemize}
+
+    \item Características desejáveis:
+    \begin{itemize}
+        \item Captura de \textbf{não linearidade} do Conjunto de dados.
+        \item Capaz de fazer modelagem de {dependências de longo alcance}.
+    \end{itemize}
+
+    \item Transformes alcançaram resultados \textit{state-of-the-art} (SoTA).
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Transformers e Complexidade Excessiva}
+
+\begin{itemize}
+
+    \item Apesar do sucesso, estudos recentes mostram:
+    \begin{itemize}
+        \item Em alguns benchmarks específicos de longo prazo,
+        {Transformers são superados por modelos lineares simples}.
+    \end{itemize}
+
+    \item Evidências sugerem:
+    \begin{itemize}
+        \item A complexidade dos Transformers pode ser
+        \textbf{maior do que o necessário} para previsão.
+        \item O custo computacional elevado é um gargalo para implementação e treinamento
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}
+
+\begin{itemize}
+
+    \item A arquitetura MLP é projetada de modo que:
+    \begin{itemize}
+        \item O LDS (Linear Dynamical System) funcione como um \textbf{caso particular} dentro da formulação linear.
+    \end{itemize}
+
+    \item Benefícios:
+    \begin{itemize}
+        \item Herda as \textbf{garantias estatísticas} da análise linear sob LDS.
+        \item Ganha \textbf{expressividade adicional} via não linearidades do MLP.
+        \item Mantém \textbf{simplicidade e eficiência} típicas dos modelos lineares.
+    \end{itemize}
+
+    \item \textbf{Resultados Empíricos:}
+    TiDE supera ou iguala métodos anteriores em benchmarks reais
+    (até 10\% menor MSE) e é substancialmente mais eficiente:
+    \textbf{5x mais rápido na inferência} e \textbf{10x no treinamento}
+    quando comparado ao melhor Transformer disponível.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Comparação: Transformer (Pytorch) e MLP} 
+  \centering
+  % ajuste o width conforme quiser (0.9\textwidth, \linewidth, etc.)
+  \includegraphics[width=\linewidth]{output.png}
+\end{frame}
+
+
+
+% ===================================================================
+% Mat ematização do Modelo:
+% ===================================================================
+\begin{frame}{Definição: Linear Dynamical System (LDS)}
+
+\begin{itemize}
+
+    \item Um \textbf{LDS} mapeia uma sequência de entradas $x_1,\dots,x_T$
+          para saídas $y_1,\dots,y_T$ através de:
+          
+    \[
+    \begin{aligned}
+    h_{t+1} &= A h_t + B x_t + \eta_t \\
+    y_t &= C h_t + D x_t + \xi_t
+    \end{aligned}
+    \]
+
+    \item $h_t$ é um vetor de estado oculto (não observado).  
+    \item As matrizes $A,B,C,D$ controlam a \textbf{evolução linear} do sistema.
+    \item $\eta_t$ e $\xi_t$ representam ruídos no estado e na observação.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Modelo de Regressão vs. Modelo de Estados}
+
+\begin{itemize}
+
+    \item \textbf{Regressão Simples:} 
+    \[
+    y_t = W x_t + b
+    \]
+    \begin{itemize}
+        \item É um modelo \textbf{sem memória} (stateless).
+        \item A previsão depende apenas da entrada atual $x_t$.
+    \end{itemize}
+
+    \item \textbf{Modelo de Estados (State-Space / LDS):}
+    \[
+    h_{t+1} = A h_t + B x_t + \eta_t
+    \]
+    \[
+    y_t = C h_t + D x_t + \xi_t
+    \]
+    \begin{itemize}
+        \item Introduz um \textbf{estado oculto} $h_t$ que acumula informação passada (por recursão).
+        \item Captura \textbf{dependências temporais de longo alcance}.
+    \end{itemize}
+
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Resultados do Apêndice}
+
+\begin{itemize}
+
+    \item O apêndice apresenta a \textbf{fundamentação teórica} que justifica
+          a forma do preditor usado no artigo.
+
+    \item Mostramos como a dinâmica linear do sistema permite
+          \textbf{descrever a saída apenas em termos de variáveis observáveis}.
+
+    \item Demonstramos que, sob condições de estabilidade,
+          a influência de estados ocultos antigos \textbf{desaparece}.
+
+    \item A partir dessas propriedades, obtemos uma \textbf{expressão analítica}
+          para o preditor LDS utilizado na análise teórica.
+
+    \item Esses resultados sustentam a escolha do espaço de hipóteses linear
+          empregado na seção posterior do trabalho.
+
+\end{itemize}
+
+\end{frame}
+
+
+
+% ===================================================================
+% FORMALIZAÇÃO
+% ===================================================================
+\begin{frame}{Formalização do Problema}
+
+\textbf{Objetivo:} prever múltiplas séries temporais em um modelo unificado.
+
+\begin{itemize}
+    \item Temos $N$ séries temporais.
+    \item Para cada série $i$:
+    \begin{itemize}
+        \item Histórico (look-back): $y^{(i)}_{1:L}$
+        \item Futuro (horizonte): $y^{(i)}_{L+1:L+H}$
+        \item Covariáveis dinâmicas: $x^{(i)}_{1:L+H} \in \mathbb{R}^r$
+        \item Atributos estáticos: $a^{(i)}$
+    \end{itemize}
+\end{itemize}
+
+\begin{block}{Função de previsão}
+\[
+f(\{y^{(i)}\},\{x^{(i)}\},\{a^{(i)}\}) 
+\;\longrightarrow\;
+\{\hat{y}^{(i)}_{L+1:L+H}\}_{i=1}^N
+\]
+\end{block}
+
+\begin{block}{Métrica de Avaliação (MSE)}
+\[
+\text{MSE} = \frac{1}{NH}
+\sum_{i=1}^{N}
+\left\|
+y^{(i)}_{L+1:L+H} - \hat{y}^{(i)}_{L+1:L+H}
+\right\|_2^2
+\]
+\end{block}
+
+\end{frame}
+
+% ===================================================================
+% EXEMPLO ILUSTRATIVO
+% ===================================================================
+\begin{frame}{Exemplo Ilustrativo}
+
+\begin{tcolorbox}[enhanced, colback=blue!5, colframe=blue!40!black, title=Contexto]
+Previsão de vendas diárias para três produtos ($N=3$),  
+horizonte $H=1$ e janela histórica $L=3$.
+\end{tcolorbox}
+
+\begin{tcolorbox}[enhanced, colback=gray!5, colframe=gray!40!black, title=Dados de entrada e previsões]
+\footnotesize
+\textbf{Histórico (y):}\\
+A: [10, 12, 14] \quad
+B: [20, 22, 19] \quad
+C: [5, 7, 6] \\[2mm]
+
+\textbf{Covariáveis (x):}\\
+dia da semana: [1, 2, 3, 4] \\[0.5mm]
+
+\textbf{Atributos estáticos (a):}\\
+A: bebida \quad B: bebida \quad C: snack
+
+\textbf{Previsão $\hat{y}$:}\\
+A: 15 \quad B: 20 \quad C: 7 \\[2mm]
+\textbf{Valores reais:}\\
+A: 16 \quad B: 18 \quad C: 8
+\end{tcolorbox}
+
+\end{frame}
+
+% ===================================================================
+% TREINAMENTO
+% ===================================================================
+\begin{frame}[fragile]{Treinamento Global e Inferência Independente}
+
+\begin{lstlisting}[language=Python]
+for epoch in range(num_epochs):
+    for i in range(N):              # série temporal i
+        y_past = Y[i, :L]           # histórico
+        x = X[i, :L+H]              # covariáveis
+        a = A[i]                    # atributos estáticos
+
+        y_pred = model(y_past, x, a)
+        loss = mse(y_pred, Y[i, L:L+H])
+
+        loss.backward()
+        optimizer.step()
+        optimizer.zero_grad()
+\end{lstlisting}
+
+\vspace{0.4cm}
+
+\begin{itemize}
+    \item \textbf{Treinamento global:} os pesos são aprendidos compartilhando informação entre todas as séries.
+    \item \textbf{Inferência independente:} a previsão é feita série a série.
+\end{itemize}
+
+\end{frame}
+
+% ===================================================================
+% MODEL — ARQUITETURA
+% ===================================================================
+\begin{frame}{Arquitetura do Modelo}
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{TiDE.jpg}
+\end{center}
+
+\end{frame}
+
+% ===================================================================
+% FEATURE PROJECTION
+% ===================================================================
+\begin{frame}{Model -- Feature Projection}
+
+\begin{columns}[c]
+
+\begin{column}{0.55\textwidth}
+\begin{itemize}
+    \item Aplicação de um \textbf{Residual MLP per time-step}.
+    \item Entrada: matriz $(L + H) \times r$.
+    \item Saída: projeção $(L + H) \times \tilde{r}$ com $\tilde{r} \ll r$.
+    \item Pesos compartilhados entre todos os tempos.
+    \item Produz vetores compactos $\tilde{x}_t$ usados pelo encoder.
+\end{itemize}
+\end{column}
+
+\begin{column}{0.45\textwidth}
+\includegraphics[width=\textwidth]{FeatProj.jpg}
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+% ===================================================================
+% ENCODER
+% ===================================================================
+\begin{frame}{Model -- Encoder}
+
+\begin{columns}
+
+\begin{column}{0.55\textwidth}
+\begin{itemize}
+    \item Entrada achatada e concatenada:
+    \[
+    (L + H)\tilde{r} + L + s
+    \]
+    \item Composto por $n_e$ MLPs residuais com ReLU, dropout e layer norm.
+    \item Extrai relações não lineares entre histórico e covariáveis.
+    \item Gera um embedding denso $e^{(i)}$ para o decoder.
+\end{itemize}
+\end{column}
+
+\begin{column}{0.45\textwidth}
+\vspace{-1.5cm}
+\includegraphics[width=\textwidth]{encoder.jpeg}
+\end{column}
+
+\end{columns}
+
+\end{frame}
+\begin{frame}{Decoding – Visão Geral}
+\begin{columns}[t]
+    \begin{column}{0.55\textwidth}
+    \begin{itemize}
+        \item \textbf{Meta:} mapear \textit{embedding} $e^{(i)}$ → previsões futuras
+        \item Duas etapas principais:
+        \begin{enumerate}
+            \item \textbf{Dense Decoder} – decodificação global
+            \item \textbf{Temporal Decoder} – ajuste local por passo
+        \end{enumerate}
+        \item $\hat{y}_{L+1:L+H} = \text{TemporalDecoder}(\text{DenseDecoder}(\text{Stack}(e^{(i)},\tilde{x}^{(i)}_{L+1:L+H})))$
+        \item + \textit{residual linear skip}: $y_{1:L} \rightarrow y_{L+1:L+H}$
+    \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{Decoding.png}
+    \end{column}
+\end{columns}
+\end{frame}
+
+
+
+
+
+
+
+
+\begin{frame}{Model -- Decoder}
+
+O vetor \( e^{(i)} \) é expandido e reformatado em 
+\( H \) representações latentes do futuro:
+
+\[
+g^{(i)} = W_{\text{dec}}\, e^{(i)} \in \mathbb{R}^{H \cdot d_{\text{dec}}}
+\]
+
+\vspace{0.8em}
+
+\text{(Unflatten / Reshape)}
+
+\[
+D^{(i)} = 
+\text{Reshape}\!\left(g^{(i)}\right)
+=
+\begin{bmatrix}
+d^{(i)}_1 \\[0.3em]
+d^{(i)}_2 \\[0.3em]
+\vdots \\[0.3em]
+d^{(i)}_H
+\end{bmatrix}
+\in \mathbb{R}^{H \times n_{\text{dec}}}
+\]
+
+\[
+d^{(i)}_t = \text{decodificação latente do passo } t
+\]
+
+\end{frame}
+\begin{frame}{Model -- Temporal Decoder}
+
+Cada vetor decodificado \( d^{(i)}_t \) gera uma previsão
+para o instante futuro \( L + t \):
+
+\[
+\hat{y}^{(i)}_{L+t} 
+= f_{\text{temp}}\!\left(
+d^{(i)}_t,\, 
+\tilde{x}^{(i)}_{L+t}
+\right)
+\quad
+\forall\, t \in [H]
+\]
+
+\vspace{1em}
+
+As previsões completas são então:
+
+\[
+\hat{y}^{(i)}_{L+1:L+H}
+= 
+\begin{bmatrix}
+f_{\text{temp}}(d^{(i)}_1, \tilde{x}^{(i)}_{L+1}) \\
+f_{\text{temp}}(d^{(i)}_2, \tilde{x}^{(i)}_{L+2}) \\
+\vdots \\
+f_{\text{temp}}(d^{(i)}_H, \tilde{x}^{(i)}_{L+H})
+\end{bmatrix}
++ W_{\text{res}}\,y^{(i)}_{1:L}
+\]
+
+\[
+\text{onde } W_{\text{res}} \text{ é a conexão residual linear.}
+\]
+\end{frame}
+
+
+\begin{frame}{Por que o Temporal Decoder é Necessário?}
+
+\begin{itemize}
+    \item \textbf{Covariáveis Futuras} — incorpora $\tilde{x}_{L+t}$
+    \item \textbf{Highway Connection} — acesso direto às features do futuro
+    \item \textbf{Eventos Específicos} — feriados, promoções, choques
+    \item \textbf{Correção Dinâmica} — resposta rápida a variações súbitas
+    \item \textbf{Complementa o Dense Decoder} — global $\Rightarrow$ local
+    \item \textbf{Melhor Convergência} — empiricamente verificado
+\end{itemize}
+
+\end{frame}
+\begin{frame}{Por que usar Temporal Decoder?}
+
+\includegraphics[width=\textwidth]{temp_decoder.png}
+
+\end{frame}
+\begin{frame}{Modelo Linear como Subclasse do TiDE}
+
+\[
+\hat{y}^{(i)}_{L+1:L+H}
+=
+f_{\text{temp}}\!\Big(
+    f_{\text{dec}}\big(f_{\text{enc}}(y^{(i)}_{1:L}, x^{(i)}_{1:L+H}, a^{(i)})\big),
+    \tilde{x}^{(i)}_{L+1:L+H}
+\Big)
++ W_{\text{res}}\, y^{(i)}_{1:L}
+\]
+
+\vspace{1em}
+
+\[
+\text{Se } 
+f_{\text{enc}}, f_{\text{dec}}, f_{\text{temp}} 
+\text{ são lineares, então:}
+\]
+\[
+f_{\text{enc}}(y, x, a) = W_1 [y; x; a], \quad
+f_{\text{dec}}(e) = W_2 e, \quad
+f_{\text{temp}}(d_t, \tilde{x}_t) = w_t^\top [d_t; \tilde{x}_t]
+\]
+
+\vspace{1em}
+
+\begin{equation*}
+\Rightarrow
+\quad
+\hat{y}^{(i)}_{L+1:L+H}
+= W\, y^{(i)}_{1:L} 
++ B\, x^{(i)}_{1:L+H} 
++ C\, a^{(i)}
+\end{equation*}
+
+\begin{equation*}
+\text{Logo, DLinear } \subset \text{ TiDE.}
+\end{equation*}
+
+\end{frame}
+
+
+
+
+\begin{frame}{Relação entre TiDE e DLinear}
+
+\begin{center}
+\begin{tikzpicture}[node distance=2.5cm, thick, >=latex]
+
+% TiDE box
+\node[draw, rounded corners=8pt, fill=gray!10, minimum width=7.5cm, minimum height=4cm, align=center] (tide)
+{\Large \textbf{TiDE} \\[0.3em]
+$f_{\text{nonlinear}} + W_{\text{res}} y_{1:L}$};
+
+% DLinear box (inside)
+\node[draw, rounded corners=6pt, fill=gray!30, minimum width=5cm, minimum height=2cm, align=center] (dlinear)
+at (tide.center)
+{\Large \textbf{DLinear} \\[0.3em]
+$\hat{y} = W_{\text{res}} y_{1:L}$};
+
+% Arrows / annotations
+\node[above=0.2cm of tide.north] (label1) {\textbf{TiDe - Temporal Dense Encoders}};
+\draw[->, thick] (label1) -- (tide.north);
+
+\node[below=0.5cm of tide.south] (note) {\small TiDE = DLinear + Correções Não Lineares (MLPs)};
+\end{tikzpicture}
+\end{center}
+
+\end{frame}
+
+
+
+\begin{frame}{Por que manter o DLinear dentro do TiDE?}
+
+\begin{itemize}
+    \item \textbf{Descoberta-chave:} modelos lineares simples superam Transformers em long-term forecasting
+    \item \textbf{Base teórica:} DLinear $\approx$ ótimo para sistemas lineares (LDS)
+    \item \textbf{Superset:} TiDE contém o DLinear como caso especial
+    \item \textbf{Termo residual:} $+\, W_{\text{res}} y_{1:L}$ garante fallback linear
+    \item \textbf{Benefícios:}
+    \begin{itemize}
+        \item Robustez e estabilidade
+        \item Treinamento mais rápido
+        \item Generalização em séries quase lineares
+        \item Extensibilidade: adicionar não linearidades e covariáveis
+    \end{itemize}
+    \item \textbf{Intuição:} \textit{“TiDE não substitui o DLinear — ele o contém.”}
+\end{itemize}
+
+\end{frame}
+
+
+\begin{frame}{Resultados Empíricos - SOTA Models}
+
+\includegraphics[width=\textwidth]{results1.png}
+
+\end{frame}
+
+\begin{frame}{PatchTST -- Visão Geral}
+
+\begin{itemize}
+    \item \textbf{Acrônimo:} \textit{Time Series is Worth 64 Words} (Nie et al., 2022)
+    \item \textbf{Base:} Transformer padrão (\textit{Vanilla Transformer})
+    \item \textbf{Ideia central:} tratar segmentos da série temporal como \textbf{patches}
+    \item Cada patch → um \textbf{token} de entrada
+    \item Autoatenção entre patches → captura dependências de longo prazo
+    \item Excelente desempenho em benchmarks long-term
+    \item \textbf{Limitação: custo quadrático em relação ao contexto \(L\)}
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Resultados Empíricos - PatchTST}
+
+\includegraphics[width=\textwidth]{results2.png}
+
+\end{frame}
+
+\begin{frame}[standout]
+\vspace{1cm}
+\begin{quote}
+\small
+\itshape
+``In this paper, we present a simple and effective deep learning architecture for long-term forecasting that obtains superior performance when compared to existing SoTA neural network based models on the time series forecasting benchmarks.''
+
+\medskip
+
+Our Multi-Layer Perceptron (MLP)-based model is embarrassingly simple, without any self-attention, recurrent, or convolutional mechanism. Therefore, it enjoys a linear computational scaling in terms of the context and horizon lengths, unlike many Transformer-based solutions.
+\end{quote}
+
+\vspace{0.5cm}
+\hfill --- \textbf{Das et al. (2024), \textit{TiDE}}
+
+\end{frame}
+
+
+
+
+
+
+
+
+
+
+
+
+
+% ===================================================================
+
+% Apêndice
+\begin{frame}
+
+\begin{center}
+    {\Huge \textbf{Apêndice}} \\[1.5cm]
+\end{center}
+
+\end{frame}
+
+
+
+\begin{frame}{Ideia da Derivação}
+
+\begin{itemize}
+
+    \item O estado oculto $h_t$ evolui linearmente via $A$.
+    
+    \item Como $h_t$ é \textbf{não observado}, buscamos reescrever $y_t$
+          apenas em termos de variáveis observáveis (as input $x$).
+    
+    \item Portanto, podemos trabalkar recursivamente as equações.
+    
+    \item Objetivo:
+    \begin{itemize}
+        \item Expressar $y_t$ apenas em função de:
+        \begin{itemize}
+            \item estados antigos ($h_{t-k}$),
+            \item entradas passadas ($x_{t-j}$),
+            \item ruídos acumulados.
+        \end{itemize}
+    \end{itemize}
+
+    \item O procedimento consiste em:
+    \begin{itemize}
+        \item Substituir $h_{t-1}$ na equação de $y_t$.
+        \item Substituir $h_{t-2}$ na equação de $h_{t-1}$.
+        \item Repetir por $k$ passos.
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Primeiro Passo da Expansão}
+
+\begin{itemize}
+
+    \item Substituímos $h_{t-1}$ na expressão de $y_t$:
+
+    \[
+    y_t = C(A h_{t-1} + B x_{t-1} + \eta_{t-1}) + D x_t + \xi_t
+    \]
+
+    \item Isso separa a expressão em:
+    \begin{itemize}
+        \item um termo linear de $h_{t-1}$,
+        \item entradas passadas ($x_{t-1}$),
+        \item e ruídos ($\eta_{t-1}, \xi_t$).
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Expressão Geral Após $k$ Passos}
+
+\begin{itemize}
+
+    \item Após expandir $k$ vezes, obtemos:
+
+    \[
+    y_t =
+    C A^k h_{t-k}
+    + \sum_{j=0}^{k-1} C A^j B x_{t-1-j}
+    + D x_t
+    + \sum_{j=0}^{k-1} C A^j \eta_{t-1-j}
+    + \xi_t
+    \]
+
+    \item Estrutura final:
+    \begin{itemize}
+        \item Dependência do estado antigo $h_{t-k}$.
+        \item Combinações lineares das entradas passadas ($x$).
+        \item Acúmulo de ruídos transformados por potências de $A$.
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Hipótese de Estabilidade}
+
+\begin{itemize}
+
+    \item Assumimos que a matriz de transição satisfaz:
+    \[
+    0 \preceq A \preceq \gamma I, \qquad \gamma \in (0,1)
+    \]
+    \item Ou seja, que $A$ é \textbf{estável}, Isto garante que as potências de $A$ decaem rápido:
+    \[
+    \|C A^k h_{t-k}\|
+    \;\le\;
+    \|C\|\,\gamma^{k}\,\|h_{t-k}\|
+    \;\xrightarrow[k\to\infty]{}\; 0.
+    \]
+
+
+    \item Assim, a contribuição de estados oculto (que não conhecemos!) muito antigos torna-se desprezível ao passo que aumentamos nossa janela de look-back (acesso aos dados do passado) graças à $A$ ser estável.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Aproximação de $y_t$ em Regime Estável}
+
+\begin{itemize}
+
+    \item Sob a hipótese de estabilidade de $A$ ($A^k \to 0$), o termo
+          dependente do estado oculto $h_{t-k}$ desaparece para $k$ grande.
+
+    \item Isso nos permite aproximar $y_t$ apenas em função de quantidades
+          observáveis e ruídos:
+
+    \[
+    y_t \approx
+    D x_t
+    + \sum_{j=0}^{\infty} C A^j B x_{t-1-j}
+    + \sum_{j=0}^{\infty} C A^j \eta_{t-1-j}
+    + \xi_t.
+    \]
+
+    \item Assim, a dependência direta de $y_t$ em relação a $h_t$ torna-se
+          \textbf{negligenciável}.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Regressão Linear vs. LDS}
+
+\begin{itemize}
+
+    \item Para regressão linear clássica, os parâmetros possuem \textbf{solução fechada}:
+    \[
+        \hat{W} = (X^\top X)^{-1} X^\top Y.
+    \]
+
+    \item Isso \textbf{não ocorre} no modelo LDS:
+    \[
+        \Theta = (A,B,C,D,h_0=0)
+    \]
+    pois as equações envolvem estados ocultos e dependências temporais.
+
+    \item Assim, buscamos um \textbf{estimador aproximado} (predictor) para $y_t$,
+          explorando a linearidade da evolução de $h_t$.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Evolução Linear do Estado}
+
+\begin{itemize}
+
+    \item Desconsiderando ruído, usamos a atualização:
+    \[
+        h_t = A h_{t-1} + B x_{t-1}.
+    \]
+
+    \item Expandindo recursivamente:
+    \[
+        h_t
+        = A(A h_{t-2}+ B x_{t-2}) + B x_{t-1}
+        = \dots
+        = \sum_{j=1}^{t-1} A^{\,j-1} B\, x_{t-j}.
+    \]
+
+    \item Assim, $h_t$ é uma \textbf{combinação linear} das entradas passadas.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Reescrevendo $y_t$ em função de $h_t$}
+
+\begin{itemize}
+
+    \item Considerando a equação de saída:
+    \[
+        y_t = C h_t + D x_t,
+    \]
+    podemos escrever:
+    \[
+        y_t = y_{t-1}
+            + (CB + D)x_t
+            - D x_{t-1}
+            + C(A-I)h_{t-1}.
+    \]
+
+    \item O último termo depende de $h_{t-1}$,
+          que será substituído usando a expansão anterior.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Eliminando o Estado Oculto}
+
+\begin{itemize}
+
+    \item Usamos:
+    \[
+        h_{t-1} = \sum_{j=1}^{t-1} A^{j-1} B x_{t-j-1}.
+    \]
+
+    \item Isso nos permite escrever:
+    \[
+        C(A-I)h_{t-1}
+        = \sum_{j=1}^{t-1} C(A^{j} - A^{j-1}) B x_{t-j-1}.
+    \]
+
+    \item Assim, eliminamos a dependência explícita do estado oculto $h_t$.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Preditor Aproximado do LDS}
+
+\begin{itemize}
+
+    \item Reunindo os termos, obtemos o preditor aproximado:
+
+    \[
+    \hat y_t
+    = y_{t-1}
+    + (CB + D)x_t
+    - D x_{t-1}
+    + \sum_{i=1}^{t-1} C(A^i - A^{i-1}) B x_{t-i}.
+    \]
+
+    \item Este preditor:
+    \begin{itemize}
+        \item usa apenas quantidades \textbf{observáveis} ($x$ e $y$),
+        \item incorpora efeitos de \textbf{memória longa} via potências de $A$,
+        \item é matematicamente consistente com a dinâmica linear.
+    \end{itemize}
+
+    \item \textbf{Observação:} é uma solução \textbf{aproximada} para o problema LDS.
+
+\end{itemize}
+
+\end{frame}
+
+
+
+
+\begin{frame}{Objetivo Geral}
+
+\begin{itemize}
+
+    \item Nosso foco é \textbf{previsão de longo prazo} (long-term forecasting).
+    \item Interessa-nos compreender \textbf{tendências macro} a partir dos dados.
+    \item Trabalhamos no regime de \textbf{modelos multivariados}.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Modelos Multivariados}
+
+\begin{itemize}
+
+    \item Usamos o passado de múltiplas séries correlacionadas:
+    \[
+        x_t \in \mathbb{R}^n
+    \]
+    para prever os valores futuros das variáveis-alvo:
+    \[
+        y_{t+1} \in \mathbb{R}^m.
+    \]
+
+    \item A relação entre variáveis captura:
+    \begin{itemize}
+        \item dependências cruzadas,
+        \item covariáveis temporais,
+        \item interações complexas.
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+
+\begin{frame}{Definição de um Exemplo de Treino}
+
+\begin{itemize}
+
+    \item Para uma sequência de comprimento $T$, definimos:
+    \[
+        (X, Y) = ((x_1,y_1, \dots, x_{T-1},y_{T-1},x_T),\, y_T).
+    \]
+
+    \item $X$ contém todas as informações disponíveis para prever $y_T$.
+
+    \item O conjunto de treinamento consiste em:
+    \[
+        \{(X_i, Y_i)\}_{i=1}^N,
+    \]
+    assumidos como amostras i.i.d. de uma distribuição $\mathcal{D}$.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Função de Perda}
+
+\begin{itemize}
+
+    \item Perda por exemplo:
+    \[
+    \ell_{X,Y}(h) = \|h(X) - Y\|^2.
+    \]
+
+    \item Perda empírica sobre o conjunto de treino:
+    \[
+    \ell_S(h) = \frac{1}{N} \sum_{(X,Y)\in S} \ell_{X,Y}(h).
+    \]
+
+    \item Perda esperada (risco):
+    \[
+    R(h) = \ell_{\mathcal{D}}(h)
+          = \mathbb{E}_{(X,Y)\sim\mathcal{D}}[\ell_{X,Y}(h)].
+    \]
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Melhor Estimador na Classe $\mathcal{H}$}
+
+\begin{itemize}
+
+    \item Definimos o preditor ótimo:
+    \[
+        h^* = \arg\min_{h\in\mathcal{H}}
+              \mathbb{E}[\ell_{X,Y}(h)].
+    \]
+
+    \item Duas perguntas fundamentais:
+    \begin{itemize}
+        \item (1) Quão bom é nosso preditor empírico comparado ao ótimo em $\mathcal{H}$?
+        \item (2) Como escolher e caracterizar a classe de funções $\mathcal{H}$?
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Motivação: Forma Autoregressiva de um LDS}
+
+\begin{itemize}
+
+    \item Para um sistema LDS estável, o preditor ótimo pode ser escrito como:
+    \[
+    \hat y_t = y_{t-1} 
+    + (CB+D)x_t - D x_{t-1}
+    + \sum_{i=1}^{t-1} C(A^i - A^{i-1})B x_{t-i}.
+    \]
+
+    \item A previsão depende de combinações lineares de:
+    \begin{itemize}
+        \item entradas passadas,
+        \item estado oculto remoto (que se torna negligenciável),
+        \item parâmetros $(A,B,C,D)$.
+    \end{itemize}
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Reescrevendo o Vetor de Entrada}
+
+\begin{itemize}
+
+    \item Empilhamos todas as informações relevantes:
+    \[
+    \tilde X = [x_{t-k}, x_{t-k+1}, \dots, x_{t-1}, x_t, y_{t-1}]
+    \in \mathbb{R}^{(k+1)n + m}.
+    \]
+
+    \item Assim, o preditor passa a ser:
+    \[
+    \hat y_t = h(\tilde X).
+    \]
+
+    \item Logo, o LDS sugere um espaço de hipóteses
+    \textbf{linear} no vetor estendido $\tilde X$.
+
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Classe de Hipóteses $\mathcal{H}$}
+
+\begin{itemize}
+
+    \item O preditor LDS tem forma linear:
+    \[
+        h(\tilde X) = M \tilde X.
+    \]
+
+    \item Logo, escolhemos como classe:
+    \[
+        \mathcal{H}
+        = \{ f_M : f_M(\tilde X)= M\tilde X,\;
+        M\in\mathbb{R}^{m\times ((k+1)n+m)} \}.
+    \]
+
+    \item Isto fornece expressividade suficiente
+          para representar \textbf{qualquer função linear limitada}
+          sobre $\tilde X$.
+
+\end{itemize}
+
+\end{frame}
+
+
+
+
+\end{document}

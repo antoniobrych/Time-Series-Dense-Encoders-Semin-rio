@@ -1,0 +1,24 @@
+\frametitle{Treinamento Global e Inferência Independente}
+
+\begin{lstlisting}[language=Python]
+for epoch in range(num_epochs):
+    for i in range(N):              # série temporal i
+        y_past = Y[i, :L]           # histórico
+        x = X[i, :L+H]              # covariáveis
+        a = A[i]                    # atributos estáticos
+
+        y_pred = model(y_past, x, a)
+        loss = mse(y_pred, Y[i, L:L+H])
+
+        loss.backward()
+        optimizer.step()
+        optimizer.zero_grad()
+\end{lstlisting}
+
+\vspace{0.4cm}
+
+\begin{itemize}
+    \item \textbf{Treinamento global:} os pesos são aprendidos compartilhando informação entre todas as séries.
+    \item \textbf{Inferência independente:} a previsão é feita série a série.
+\end{itemize}
+
